@@ -75,7 +75,7 @@ export function generateReadme(data: FormData): string {
     const pair = validRepos.slice(i, i + 2);
     const cards = pair
       .map(repo =>
-        `  <a href="https://github.com/${githubUsername}/${repo}">\n    <img src="https://kayan-github-profile-projects-featu.vercel.app/api/pin/?username=${githubUsername}&repo=${repo}&theme=nord&bg_color=0F3460&hide_border=true" />\n  </a>`
+        `  <a href="https://github.com/${githubUsername}/${repo}">\n    <img src="https://gh.kayanshah.com/pin/api/pin/?username=${githubUsername}&repo=${repo}&theme=nord&bg_color=0F3460&hide_border=true" />\n  </a>`
       )
       .join('\n  &nbsp;\n  \n');
     featuredProjectRows.push(`<p align="center">\n${cards}\n</p>`);
@@ -122,13 +122,13 @@ export function generateReadme(data: FormData): string {
   parts.push(`## ${statsHeading}`);
   parts.push('');
   parts.push('<p align="center">');
-  parts.push(`  <img src="https://github-readme-streak-stats-kayan.vercel.app?user=${githubUsername}&theme=nord&hide_border=true" height="99.4px" alt="Refresh to load" />`);
+  parts.push(`  <img src="https://gh.kayanshah.com/streak?user=${githubUsername}&theme=nord&hide_border=true" height="99.4px" alt="Refresh to load" />`);
   parts.push('  ');
-  parts.push(`  <img src="https://github-profile-summary-cards-kayan.vercel.app/api/cards/stats?username=${githubUsername}&theme=nord_dark&t=1" width="20%" alt="Refresh to load" />`);
+  parts.push(`  <img src="https://gh.kayanshah.com/cards/api/cards/stats?username=${githubUsername}&theme=nord_dark&t=1" width="20%" alt="Refresh to load" />`);
   parts.push('  ');
-  parts.push(`  <img src="https://github-profile-summary-cards-kayan.vercel.app/api/cards/most-commit-language?username=${githubUsername}&theme=nord_dark" width="20%" alt="Refresh to load" />`);
+  parts.push(`  <img src="https://gh.kayanshah.com/cards/api/cards/most-commit-language?username=${githubUsername}&theme=nord_dark" width="20%" alt="Refresh to load" />`);
   parts.push('  ');
-  parts.push(`  <img src="https://github-profile-summary-cards-kayan.vercel.app/api/cards/productive-time?username=${githubUsername}&theme=nord_dark&utcOffset=0" width="20%" alt="Refresh to load" />`);
+  parts.push(`  <img src="https://gh.kayanshah.com/cards/api/cards/productive-time?username=${githubUsername}&theme=nord_dark&utcOffset=0" width="20%" alt="Refresh to load" />`);
   parts.push('</p>');
   parts.push('');
   parts.push('---');
@@ -208,7 +208,7 @@ export function generateReadme(data: FormData): string {
 
   // Activity Graph
   parts.push('<p align="center">');
-  parts.push(`  <img src="https://github-readme-activity-graphkayan.vercel.app/graph?username=${githubUsername}&bg_color=2e3440&color=d8dee9&line=80a1c1&point=ffffff&area=true&area_color=61778f&hide_border=true" width="50%"/>`);
+  parts.push(`  <img src="https://gh.kayanshah.com/graph/graph?username=${githubUsername}&bg_color=2e3440&color=d8dee9&line=80a1c1&point=ffffff&area=true&area_color=61778f&hide_border=true" width="50%"/>`);
   parts.push('</p>');
   parts.push('');
 
@@ -223,7 +223,7 @@ export function generateReadme(data: FormData): string {
   // Chart
   if (showChart) {
     parts.push('<p align="center">');
-    parts.push(`  <img src="https://kayan-github-chart-api.onrender.com/80a1c1/${githubUsername}" alt="${githubUsername}'s Github chart" width="50%"/>`);
+    parts.push(`  <img src="https://gh.kayanshah.com/chart/80a1c1/${githubUsername}" alt="${githubUsername}'s Github chart" width="50%"/>`);
     parts.push('</p>');
     parts.push('');
   }
@@ -234,11 +234,11 @@ export function generateReadme(data: FormData): string {
     parts.push('<details>');
     parts.push('  <summary><i>Want to use any of the dynamic tools in your README?</i></summary>');
     parts.push('  ');
-    parts.push('  - 🔥 [Streak Stats](https://github-readme-streak-stats-kayan.vercel.app) — GitHub streak card');
-    parts.push('  - 📊 [Profile Summary Cards](https://github-profile-summary-cards-kayan.vercel.app) — Stats, languages & activity cards');
-    parts.push('  - 📈 [Activity Graph](https://github-readme-activity-graphkayan.vercel.app) — Contribution activity graph');
-    parts.push('  - 📌 [Project Cards](https://kayan-github-profile-projects-featu.vercel.app) — Pinned repo cards');
-    parts.push('  - 📉 [GitHub Chart API](https://kayan-github-chart-api.onrender.com) — Contribution chart for any colour or theme');
+    parts.push('  - 🔥 [Streak Stats](https://gh.kayanshah.com/streak/demo/) — GitHub streak card');
+    parts.push('  - 📊 [Profile Summary Cards](https://gh.kayanshah.com/cards/) — Stats, languages & activity cards');
+    parts.push('  - 📈 [Activity Graph](https://gh.kayanshah.com/graph/) — Contribution activity graph');
+    parts.push('  - 📌 [Project Cards](https://gh.kayanshah.com/pin/) — Pinned repo cards');
+    parts.push('  - 📉 [GitHub Chart API](https://gh.kayanshah.com/chart/) — Contribution chart for any colour or theme');
     parts.push('');
     parts.push('</details>');
   }
