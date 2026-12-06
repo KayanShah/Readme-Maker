@@ -13,8 +13,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://readme-maker.kayanshah.com"),
   title: "GitHub README Maker",
   description: "Generate a stunning GitHub profile README in seconds.",
+  alternates: { canonical: "/" },
 };
 
 export default function RootLayout({
