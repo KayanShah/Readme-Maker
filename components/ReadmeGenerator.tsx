@@ -1,15 +1,70 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
+import rehypeSanitize from 'rehype-sanitize';
 import { defaultFormData } from '@/lib/defaultData';
 import { generateReadme } from '@/lib/generateReadme';
 import type { FormData, Achievement, Badge, BadgeCategory, Goal } from '@/lib/types';
 
 function uid() {
   return Math.random().toString(36).slice(2, 9);
+}
+
+const STORAGE_KEY = 'readme-maker-draft-v2';
+const STORAGE_EVENT = 'readme-maker-draft-change';
+
+function subscribeToDraft(onChange: () => void) {
+  window.addEventListener('storage', onChange);
+  window.addEventListener(STORAGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener('storage', onChange);
+    window.removeEventListener(STORAGE_EVENT, onChange);
+  };
+}
+
+function getDraftSnapshot() {
+  try {
+    return window.localStorage.getItem(STORAGE_KEY);
+  } catch (error) {
+    console.error('Unable to access the saved README draft.', error);
+    return null;
+  }
+}
+
+function parseDraft(snapshot: string | null): FormData {
+  if (!snapshot) return defaultFormData;
+  try {
+    const parsed: unknown = JSON.parse(snapshot);
+    return isStoredFormData(parsed) ? parsed : defaultFormData;
+  } catch (error) {
+    console.error('Unable to parse the saved README draft.', error);
+    return defaultFormData;
+  }
+}
+
+function isStoredFormData(value: unknown): value is FormData {
+  if (typeof value !== 'object' || value === null) return false;
+  const record = value as Record<string, unknown>;
+  const stringFields = [
+    'name', 'location', 'typingLines', 'tagline', 'bio', 'githubUsername', 'email',
+    'whatIBuildLeftTitle', 'whatIBuildLeftDesc', 'whatIBuildRightTitle',
+    'whatIBuildRightDesc', 'goalsYear', 'statsHeading', 'whatIBuildHeading',
+    'achievementsHeading', 'techStackHeading', 'footerCallout', 'footerThanks',
+    'shoutoutUsername', 'shoutoutMessage',
+  ];
+  const booleanFields = [
+    'showTrophies', 'showChart', 'showTools', 'showOpenToCollab',
+    'showLiveBadges', 'showCommitRank',
+  ];
+  return stringFields.every(field => typeof record[field] === 'string')
+    && booleanFields.every(field => typeof record[field] === 'boolean')
+    && Array.isArray(record.achievements)
+    && Array.isArray(record.badgeCategories)
+    && Array.isArray(record.featuredRepos)
+    && Array.isArray(record.goals);
 }
 
 type Section =
@@ -25,20 +80,20 @@ type Section =
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'profile', label: 'Profile' },
-  { id: 'build', label: 'What I Build' },
+  { id: 'build', label: 'What I build' },
   { id: 'achievements', label: 'Achievements' },
-  { id: 'techstack', label: 'Tech Stack' },
+  { id: 'techstack', label: 'Tech stack' },
   { id: 'projects', label: 'Projects' },
   { id: 'goals', label: 'Goals' },
   { id: 'shoutout', label: 'Shoutout' },
-  { id: 'text', label: 'Headings & Footer' },
+  { id: 'text', label: 'Headings and footer' },
   { id: 'options', label: 'Options' },
 ];
 
 // ── Reusable input primitives ──────────────────────────────────────────────────
 
 function Label({ children }: { children: React.ReactNode }) {
-  return <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1">{children}</label>;
+  return <span className="field-label">{children}</span>;
 }
 
 function Input({
@@ -57,7 +112,7 @@ function Input({
       value={value}
       onChange={e => onChange(e.target.value)}
       placeholder={placeholder}
-      className={`w-full border border-slate-200 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F3460]/40 focus:border-[#0F3460] ${className}`}
+      className={`field-control ${className}`}
     />
   );
 }
@@ -79,7 +134,7 @@ function Textarea({
       onChange={e => onChange(e.target.value)}
       placeholder={placeholder}
       rows={rows}
-      className="w-full border border-slate-200 rounded-md px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0F3460]/40 focus:border-[#0F3460] resize-y font-mono"
+      className="field-control field-textarea"
     />
   );
 }
@@ -94,33 +149,36 @@ function Toggle({
   label: string;
 }) {
   return (
-    <label className="flex items-center gap-2 cursor-pointer select-none">
-      <div
+    <div className="toggle-row">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
         onClick={() => onChange(!checked)}
-        className={`relative w-9 h-5 rounded-full transition-colors ${checked ? 'bg-[#0F3460]' : 'bg-slate-300'}`}
+        className={`toggle-switch ${checked ? 'is-on' : ''}`}
       >
-        <div
-          className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${checked ? 'translate-x-4' : 'translate-x-0.5'}`}
-        />
-      </div>
-      <span className="text-sm text-slate-700">{label}</span>
-    </label>
+        <span />
+      </button>
+      <span className="toggle-label">{label}</span>
+    </div>
   );
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h2 className="text-base font-bold text-slate-800 mb-4">{children}</h2>;
+  return <h2 className="section-title">{children}</h2>;
 }
 
 function FieldGroup({ children }: { children: React.ReactNode }) {
-  return <div className="mb-4">{children}</div>;
+  return <div className="field-group">{children}</div>;
 }
 
 function AddButton({ onClick, label }: { onClick: () => void; label: string }) {
   return (
     <button
       onClick={onClick}
-      className="mt-2 flex items-center gap-1 text-xs font-semibold text-[#0F3460] hover:text-[#0F3460]/70 transition-colors"
+      type="button"
+      className="add-button"
     >
       <span className="text-base leading-none">+</span> {label}
     </button>
@@ -131,8 +189,10 @@ function RemoveButton({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="text-slate-300 hover:text-red-400 transition-colors text-lg leading-none flex-shrink-0"
+      type="button"
+      className="remove-button"
       title="Remove"
+      aria-label="Remove item"
     >
       ×
     </button>
@@ -527,7 +587,7 @@ function ProjectsSection({
         ))}
       </div>
       <p className="text-xs text-slate-400 mt-2">
-        Uses <code className="bg-slate-100 px-1 rounded">kayan-github-profile-projects-featu.vercel.app</code>
+        Project cards are generated by <a href="https://gh.kayanshah.com/pin/" target="_blank" rel="noreferrer">gh.kayanshah.com/pin</a>.
       </p>
     </div>
   );
@@ -697,6 +757,8 @@ function OptionsSection({
       <SectionTitle>Display Options</SectionTitle>
       <div className="space-y-3">
         <Toggle checked={form.showOpenToCollab} onChange={v => update('showOpenToCollab', v)} label="Show Open to Collaborations badge" />
+        <Toggle checked={form.showLiveBadges} onChange={v => update('showLiveBadges', v)} label="Show live follower, stars & UK rank badges" />
+        <Toggle checked={form.showCommitRank} onChange={v => update('showCommitRank', v)} label="Show GitHub commit rank badge" />
         <Toggle checked={form.showTrophies} onChange={v => update('showTrophies', v)} label="Show GitHub trophies" />
         <Toggle checked={form.showChart} onChange={v => update('showChart', v)} label="Show GitHub contribution chart" />
         <Toggle checked={form.showTools} onChange={v => update('showTools', v)} label="Show collapsible tools section" />
@@ -708,12 +770,29 @@ function OptionsSection({
 // ── Main component ─────────────────────────────────────────────────────────────
 
 export default function ReadmeGenerator() {
-  const [form, setForm] = useState<FormData>(defaultFormData);
+  const draftSnapshot = useSyncExternalStore(subscribeToDraft, getDraftSnapshot, () => null);
+  const [formOverride, setFormOverride] = useState<FormData | null>(null);
+  const form = useMemo(() => formOverride ?? parseDraft(draftSnapshot), [draftSnapshot, formOverride]);
   const [section, setSection] = useState<Section>('profile');
   const [previewMode, setPreviewMode] = useState<'raw' | 'rendered'>('raw');
   const [copied, setCopied] = useState(false);
+  const [notice, setNotice] = useState('Your README stays in this browser');
 
   const readme = useMemo(() => generateReadme(form), [form]);
+
+  function setForm(updateForm: (previous: FormData) => FormData) {
+    const nextForm = updateForm(form);
+    setFormOverride(nextForm);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(nextForm));
+      setFormOverride(null);
+      window.dispatchEvent(new Event(STORAGE_EVENT));
+      setNotice('Saved on this device');
+    } catch (error) {
+      console.error('Unable to save the README draft.', error);
+      setNotice('Browser storage is unavailable. Your changes will not be saved.');
+    }
+  }
 
   function update<K extends keyof FormData>(key: K, value: FormData[K]) {
     setForm(prev => ({ ...prev, [key]: value }));
@@ -731,9 +810,15 @@ export default function ReadmeGenerator() {
   }
 
   async function handleCopy() {
-    await navigator.clipboard.writeText(readme);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(readme);
+      setCopied(true);
+      setNotice('README copied to clipboard');
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch (error) {
+      console.error('Unable to copy the README to the clipboard.', error);
+      setNotice('Clipboard access was blocked. Download the README instead.');
+    }
   }
 
   function handleDownload() {
@@ -743,146 +828,170 @@ export default function ReadmeGenerator() {
     a.href = url;
     a.download = 'README.md';
     a.click();
-    URL.revokeObjectURL(url);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function handleReset() {
     if (confirm('Reset all fields to default values?')) {
-      setForm(defaultFormData);
+      setForm(() => structuredClone(defaultFormData));
     }
   }
 
   return (
-    <div className="flex flex-col h-screen bg-slate-50">
-      {/* ── Header ── */}
-      <header className="flex items-center justify-between px-5 py-3 bg-[#0F3460] shadow-md flex-shrink-0">
-        <div className="flex items-center gap-3">
-          <img src="/favicon-better.png" alt="README Maker" className="w-7 h-7 rounded-md" />
-          <h1 className="text-white font-bold text-base">GitHub README Maker</h1>
+    <main className="maker-shell">
+      <header className="maker-topbar">
+        <div className="maker-brand">
+          <span className="brand-icon" aria-hidden="true">KS</span>
+          <span>
+            <strong>README Maker</strong>
+            <small>GitHub profile studio</small>
+          </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="topbar-links">
+          <a href="https://github.com/KayanShah" target="_blank" rel="noreferrer">By Kayan Shah</a>
+          <a href="https://www.kayanshah.com/" target="_blank" rel="noreferrer">Portfolio <span aria-hidden="true">↗</span></a>
+        </div>
+      </header>
+
+      <div className="studio-intro">
+        <div>
+          <p className="eyebrow">YOUR PROFILE, YOUR STORY</p>
+          <h1>Make your GitHub README stand out.</h1>
+          <p className="intro-copy">Shape your story, preview every change, and download a README that’s ready to ship.</p>
+        </div>
+        <div className="top-actions">
           <button
+            type="button"
             onClick={handleReset}
-            className="text-white/60 hover:text-white text-xs px-3 py-1.5 rounded-md transition-colors"
+            className="action-button action-quiet"
           >
             Reset
           </button>
           <button
+            type="button"
             onClick={handleDownload}
-            className="flex items-center gap-1.5 border border-white/40 text-white text-xs px-3 py-1.5 rounded-md hover:bg-white/10 transition-colors font-semibold"
+            className="action-button action-secondary"
           >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
             </svg>
-            Download README.md
+            Download
           </button>
           <button
+            type="button"
             onClick={handleCopy}
-            className="flex items-center gap-1.5 bg-white text-[#0F3460] text-xs px-3 py-1.5 rounded-md hover:bg-white/90 transition-colors font-bold"
+            className="action-button action-primary"
           >
             {copied ? (
               <>
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
-                Copied!
+                Copied
               </>
             ) : (
               <>
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg aria-hidden="true" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
-                Copy to Clipboard
+                Copy README
               </>
             )}
           </button>
         </div>
-      </header>
+      </div>
 
-      {/* ── Body ── */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="workspace">
+        <section className="editor-pane" aria-label="README editor">
+          <aside className="section-sidebar">
+            <p className="sidebar-group-label">Profile builder</p>
+            <nav className="section-nav" aria-label="README sections">
+              {SECTIONS.map((s, index) => (
+                <button
+                  type="button"
+                  key={s.id}
+                  onClick={() => setSection(s.id)}
+                  aria-current={section === s.id ? 'page' : undefined}
+                  className={`section-tab ${section === s.id ? 'is-active' : ''}`}
+                >
+                  <span className="section-number">{String(index + 1).padStart(2, '0')}</span>
+                  {s.label}
+                </button>
+              ))}
+            </nav>
+            <a className="sidebar-owner" href="https://github.com/KayanShah" target="_blank" rel="noreferrer">
+              <span className="sidebar-owner-mark">KS</span>
+              <span><strong>Kayan Shah</strong><small>Creator of README Maker</small></span>
+            </a>
+          </aside>
+          <div className="editor-content">
+            <div className="pane-heading">
+              <div>
+                <p className="eyebrow">CUSTOMIZE</p>
+                <h2>Build your profile</h2>
+              </div>
+              <span className="save-status"><span />{notice}</span>
+            </div>
 
-        {/* ── Left: Form ── */}
-        <div className="w-[460px] flex-shrink-0 flex flex-col border-r border-slate-200 bg-white">
-          {/* Section nav */}
-          <nav className="flex overflow-x-auto border-b border-slate-200 bg-slate-50 flex-shrink-0">
-            {SECTIONS.map(s => (
-              <button
-                key={s.id}
-                onClick={() => setSection(s.id)}
-                className={`flex-shrink-0 px-3.5 py-2.5 text-xs font-semibold transition-colors border-b-2 ${
-                  section === s.id
-                    ? 'text-[#0F3460] border-[#0F3460] bg-white'
-                    : 'text-slate-500 border-transparent hover:text-slate-700'
-                }`}
-              >
-                {s.label}
-              </button>
-            ))}
-          </nav>
-
-          {/* Form content */}
-          <div className="flex-1 overflow-y-auto p-5">
-            {section === 'profile' && <ProfileSection form={form} update={update} />}
-            {section === 'build' && <BuildSection form={form} update={update} />}
-            {section === 'achievements' && <AchievementsSection form={form} setAchievements={setAchievements} />}
-            {section === 'techstack' && <TechStackSection form={form} setBadgeCategories={setBadgeCategories} />}
-            {section === 'projects' && <ProjectsSection form={form} update={update} />}
-            {section === 'goals' && <GoalsSection form={form} update={update} setGoals={setGoals} />}
-            {section === 'shoutout' && <ShoutoutSection form={form} update={update} />}
-            {section === 'text' && <TextSection form={form} update={update} />}
-            {section === 'options' && <OptionsSection form={form} update={update} />}
+            <div className="form-scroll">
+              {section === 'profile' && <ProfileSection form={form} update={update} />}
+              {section === 'build' && <BuildSection form={form} update={update} />}
+              {section === 'achievements' && <AchievementsSection form={form} setAchievements={setAchievements} />}
+              {section === 'techstack' && <TechStackSection form={form} setBadgeCategories={setBadgeCategories} />}
+              {section === 'projects' && <ProjectsSection form={form} update={update} />}
+              {section === 'goals' && <GoalsSection form={form} update={update} setGoals={setGoals} />}
+              {section === 'shoutout' && <ShoutoutSection form={form} update={update} />}
+              {section === 'text' && <TextSection form={form} update={update} />}
+              {section === 'options' && <OptionsSection form={form} update={update} />}
+            </div>
           </div>
-        </div>
+        </section>
 
-        {/* ── Right: Preview ── */}
-        <div className="flex-1 flex flex-col min-w-0">
-          {/* Preview header */}
-          <div className="flex items-center gap-2 px-4 py-2 border-b border-slate-200 bg-slate-50 flex-shrink-0">
-            <div className="flex gap-1 bg-white rounded-lg border border-slate-200 p-0.5">
+        <section className="preview-pane" aria-label="README preview">
+          <div className="preview-toolbar">
+            <div className="preview-label">
+              <span className="preview-live-dot" />
+              <div><strong>Live preview</strong><small>Updates as you edit</small></div>
+            </div>
+            <div className="preview-controls">
               <button
+                type="button"
                 onClick={() => setPreviewMode('raw')}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
-                  previewMode === 'raw'
-                    ? 'bg-[#0F3460] text-white'
-                    : 'text-slate-500 hover:text-slate-700'
-                }`}
+                className={`preview-mode ${previewMode === 'raw' ? 'is-active' : ''}`}
+                aria-pressed={previewMode === 'raw'}
               >
-                Markdown
+                Source
               </button>
               <button
+                type="button"
                 onClick={() => setPreviewMode('rendered')}
-                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors ${
-                  previewMode === 'rendered'
-                    ? 'bg-[#0F3460] text-white'
-                    : 'text-slate-500 hover:text-slate-700'
-                }`}
+                className={`preview-mode ${previewMode === 'rendered' ? 'is-active' : ''}`}
+                aria-pressed={previewMode === 'rendered'}
               >
-                Preview
+                Rendered
               </button>
             </div>
-            <span className="text-xs text-slate-400 ml-auto">
-              {readme.length.toLocaleString()} chars · {readme.split('\n').length} lines
+            <span className="preview-count">
+              {readme.length.toLocaleString()} chars <span>·</span> {readme.split('\n').length} lines
             </span>
           </div>
 
-          {/* Preview content */}
-          <div className="flex-1 overflow-y-auto">
+          <div className={`preview-content ${previewMode === 'raw' ? 'is-source' : 'is-rendered'}`}>
             {previewMode === 'raw' ? (
-              <div className="min-h-full bg-[#0d1117]">
-                <pre className="p-5 font-mono text-xs text-[#c9d1d9] whitespace-pre-wrap leading-relaxed">
+              <div className="source-document">
+                <pre>
                   {readme}
                 </pre>
               </div>
             ) : (
-              <div className="p-6 bg-white min-h-full">
-                <div className="mb-3 p-2 bg-amber-50 border border-amber-200 rounded-md text-xs text-amber-700">
-                  Stats cards and badges load from external URLs — they will appear on GitHub but may not load here.
+              <div className="rendered-document">
+                <div className="preview-note">
+                  External badges and stats render on GitHub and may not load in this preview.
                 </div>
-                <div className="prose prose-sm max-w-none prose-img:inline prose-img:m-0 prose-p:my-2">
+                <div className="prose prose-sm max-w-none prose-img:inline prose-img:m-0 prose-p:my-2 rendered-markdown">
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm]}
-                    rehypePlugins={[rehypeRaw]}
+                    rehypePlugins={[rehypeRaw, rehypeSanitize]}
                   >
                     {readme}
                   </ReactMarkdown>
@@ -890,8 +999,12 @@ export default function ReadmeGenerator() {
               </div>
             )}
           </div>
-        </div>
+        </section>
       </div>
-    </div>
+      <footer className="maker-footer">
+        <span>Made with care by <a href="https://github.com/KayanShah" target="_blank" rel="noreferrer">Kayan Shah</a>.</span>
+        <span>{notice}</span>
+      </footer>
+    </main>
   );
 }
