@@ -1,22 +1,15 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://readme-maker.kayanshah.com"),
-  title: "GitHub README Maker",
-  description: "Generate a stunning GitHub profile README in seconds.",
+  title: "README Maker — Build a GitHub Profile README",
+  description: "Create, preview, and download a polished GitHub profile README with Kayan Shah's free README Maker.",
   alternates: { canonical: "/" },
+  icons: {
+    icon: "/ks-favicon-32.png",
+    apple: "/ks-logo-180.png",
+  },
 };
 
 export default function RootLayout({
@@ -25,8 +18,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} h-full`}>
-      <body className="h-full">{children}</body>
+    <html lang="en">
+      <body>{children}</body>
     </html>
   );
 }
