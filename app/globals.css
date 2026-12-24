@@ -86,12 +86,17 @@ button {
 }
 
 .maker-shell {
+  width: 100%;
+  min-width: 0;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: clip;
 }
 
 .maker-topbar {
+  width: 100%;
+  min-width: 0;
   height: 70px;
   padding: 0 max(34px, calc((100vw - 1172px) / 2));
   display: flex;
@@ -159,6 +164,7 @@ button {
 
 .studio-intro {
   width: min(1240px, 100%);
+  min-width: 0;
   margin: 0 auto;
   padding: 30px 34px 23px;
   display: flex;
@@ -249,6 +255,7 @@ button {
 
 .workspace {
   width: min(1240px, 100%);
+  min-width: 0;
   height: calc(100vh - 277px);
   min-height: 570px;
   max-height: 960px;
@@ -440,6 +447,14 @@ button {
   padding: 22px 20px 28px;
   scrollbar-color: #d7dce6 transparent;
   scrollbar-width: thin;
+}
+
+.form-scroll > *,
+.form-scroll .grid > *,
+.form-scroll input,
+.form-scroll textarea {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .section-title {
@@ -651,6 +666,7 @@ button {
 
 .preview-content {
   min-height: 0;
+  min-width: 0;
   flex: 1;
   overflow: auto;
 }
@@ -698,11 +714,25 @@ button {
 }
 
 .rendered-markdown img {
+  display: inline-block;
   max-width: 100%;
   height: auto;
 }
 
+.rendered-markdown table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.rendered-markdown :where(p, li, td, th, a, code) {
+  overflow-wrap: anywhere;
+}
+
 .maker-footer {
+  width: min(1240px, 100%);
+  min-width: 0;
   min-height: 40px;
   padding: 0 max(34px, calc((100vw - 1172px) / 2));
   display: flex;
@@ -786,14 +816,54 @@ button {
   }
 }
 
+@media (max-width: 900px) {
+  .workspace {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+
+  .editor-pane {
+    height: 620px;
+    flex: 0 0 auto;
+  }
+
+  .preview-pane {
+    height: 680px;
+    flex: 0 0 auto;
+  }
+}
+
 @media (max-width: 760px) {
   .maker-topbar {
     height: 62px;
-    padding: 0 18px;
+    padding: 0 12px;
+    gap: 8px;
+  }
+
+  .maker-brand {
+    min-width: 0;
+    gap: 7px;
+  }
+
+  .maker-brand strong {
+    font-size: 13px;
+  }
+
+  .maker-brand small {
+    font-size: 9px;
   }
 
   .topbar-links {
-    gap: 14px;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .topbar-links a {
+    font-size: 10px;
+    white-space: nowrap;
   }
 
   .studio-intro {
@@ -845,14 +915,23 @@ button {
   }
 
   .section-nav {
-    flex-direction: row;
-    overflow-x: auto;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    overflow: visible;
   }
 
   .section-tab {
-    min-height: 33px;
+    min-width: 0;
+    min-height: 36px;
+    padding: 5px 6px;
+    gap: 5px;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    font-size: 10px;
+  }
+
+  .section-number {
     flex: 0 0 auto;
-    padding: 0 8px;
   }
 
   .section-tab.is-active {
@@ -879,12 +958,45 @@ button {
 
   .maker-footer {
     padding: 8px 18px 16px;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .maker-footer > * {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .form-scroll .grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .form-scroll .grid > * {
+    width: 100%;
+  }
+
+  .rendered-document {
+    padding-right: 14px;
+    padding-left: 14px;
   }
 }
 
 @media (max-width: 480px) {
+  .topbar-links {
+    gap: 6px;
+  }
+
   .topbar-links a {
-    font-size: 11px;
+    font-size: 9px;
+  }
+
+  .maker-brand strong {
+    font-size: 12px;
+  }
+
+  .maker-brand small {
+    display: none;
   }
 
   .studio-intro h1 {
@@ -935,9 +1047,4 @@ button {
     font-size: 10px;
   }
 
-  .maker-footer {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 4px;
-  }
 }
