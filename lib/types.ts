@@ -55,4 +55,6 @@ export interface FormData {
   showChart: boolean;
   showTools: boolean;
   showOpenToCollab: boolean;
+  showLiveBadges: boolean;
+  showCommitRank: boolean;
 }
